@@ -312,6 +312,8 @@ async with client:
     answer = await client.call_tool("assistant_ask", {"question": "What?"})
 ```
 
+Environment values are strings. Configs written for desktop clients sometimes carry a JSON number or boolean instead, as in `"env": {"PORT": 8080}`; FastMCP stringifies those when it loads the entry, using the spelling those clients write (`true`/`false` for booleans), so one config file works both here and in Claude Desktop or Cursor. A nested object or array has no string form, and the entry fails to load rather than at connect time.
+
 ### Per-server Timeouts
 
 Set `timeout` on a server entry to limit how long its requests can wait. Entry timeouts use **milliseconds**, apply to HTTP, SSE, and STDIO servers, and take precedence over the timeout passed to `Client`. An omitted or `null` entry timeout uses the client timeout; `0` disables the timeout for that backend session.

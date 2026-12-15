@@ -37,6 +37,7 @@ from pydantic import (
     ConfigDict,
     Field,
     PrivateAttr,
+    field_validator,
     model_validator,
 )
 from typing_extensions import override
@@ -219,6 +220,33 @@ class StdioMCPServer(BaseModel):
     authentication: dict[str, Any] | None = None  # Auth configuration object
 
     model_config = ConfigDict(extra="allow")  # Preserve unknown fields
+
+    @field_validator("env", mode="before")
+    @classmethod
+    def _stringify_env(cls, env: Any) -> Any:
+        """Coerce scalar env values to strings.
+
+        Desktop clients such as Claude Desktop and Cursor stringify env values
+        when they spawn the server, so a config written as ``{"PORT": 8080}``
+        works there. The SDK's ``StdioServerParameters`` requires
+        ``dict[str, str]``, so the same config must not fail only once it
+        reaches FastMCP. JSON booleans use the JavaScript spelling those
+        clients write (``true``/``false``).
+        """
+        if not isinstance(env, dict):
+            return env
+        coerced: dict[str, str] = {}
+        for key, value in env.items():
+            if isinstance(value, bool):
+                coerced[str(key)] = "true" if value else "false"
+            elif isinstance(value, (int, float, str)):
+                coerced[str(key)] = str(value)
+            else:
+                raise ValueError(
+                    f"Environment variable {key!r} must be a string, number or "
+                    f"boolean, got {type(value).__name__}"
+                )
+        return coerced
 
     def to_transport(self) -> StdioTransport | FastMCPTransport:
         from fastmcp.client.transports import StdioTransport
